@@ -77,6 +77,30 @@ class RetargetingPanel(ToolPanel, bpy.types.Panel):
         row.scale_y = 1.4
         row.operator(retargeting.RetargetAnimation.bl_idname, icon_value=Icons.CALIBRATE.get_icon())
 
+        row = layout.row(align=True)
+        row.prop(context.scene, 'rsl_batch_retargeting_enabled', text="Batch Retargeting")
+        
+        if context.scene.rsl_batch_retargeting_enabled:
+            row = layout.row(align=True)
+            row.label(text="Select actions to retarget:")
+            
+            row = layout.row(align=True)
+            row.scale_y = 1.2
+            row.operator(retargeting.PopulateActionList.bl_idname, text="Rebuild Action List", icon='FILE_REFRESH')
+            
+            if context.scene.rsl_batch_retargeting_actions:
+                row = layout.row(align=True)
+                row.template_list("RSL_UL_ActionList", "Action List", context.scene, "rsl_batch_retargeting_actions", 
+                                  context.scene, "rsl_batch_retargeting_actions_index", rows=3, maxrows=5)
+                
+                row = layout.row(align=True)
+                row.operator(retargeting.SelectAllActions.bl_idname, text="Select All")
+                row.operator(retargeting.DeselectAllActions.bl_idname, text="Deselect All")
+                
+                row = layout.row(align=True)
+                row.scale_y = 1.4
+                row.operator(retargeting.BatchRetargetAnimation.bl_idname, text="Batch Retarget", icon_value=Icons.CALIBRATE.get_icon())
+
         self.draw_import_export(layout)
 
     def draw_import_export(self, layout):
@@ -119,6 +143,19 @@ class BoneListItem(PropertyGroup):
         default=False)
 
 
+class ActionListItem(PropertyGroup):
+    """Properties of the action list items"""
+    action_name: StringProperty(
+        name="Action Name",
+        description="The name of the action to retarget",
+        default="")
+
+    is_selected: BoolProperty(
+        name="Selected",
+        description="Whether this action is selected for batch retargeting",
+        default=False)
+
+
 class RSL_UL_BoneList(UIList):
     def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
         armature_target = get_target_armature()
@@ -135,3 +172,14 @@ class RSL_UL_BoneList(UIList):
         # Displays target bone
         if armature_target:
             layout.prop_search(item, 'bone_name_target', armature_target.pose, "bones", text='')
+
+
+class RSL_UL_ActionList(UIList):
+    def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
+        layout = layout.split(factor=0.85, align=True)
+        
+        # Displays action name
+        layout.label(text=item.action_name)
+        
+        # Displays checkbox for selection
+        layout.prop(item, 'is_selected', text='')

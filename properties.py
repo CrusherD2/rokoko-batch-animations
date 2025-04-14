@@ -107,6 +107,20 @@ def register():
         name="Index for the retargeting bone list",
         default=0
     )
+    
+    # Batch Retargeting
+    Scene.rsl_batch_retargeting_enabled = BoolProperty(
+        name='Enable Batch Retargeting',
+        description='Retarget multiple actions from the source armature to the target armature',
+        default=False
+    )
+    Scene.rsl_batch_retargeting_actions = CollectionProperty(
+        type=retargeting_ui.ActionListItem
+    )
+    Scene.rsl_batch_retargeting_actions_index = IntProperty(
+        name="Index for the batch retargeting action list",
+        default=0
+    )
 
     # Objects
     Object.rsl_animations_props_trackers = EnumProperty(

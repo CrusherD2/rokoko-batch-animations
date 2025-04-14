@@ -528,3 +528,145 @@ class RetargetAnimation(bpy.types.Operator):
 
         print('Retargeting Time:', round(time.time() - start_time, 2), 'seconds')
         wm.progress_end()
+
+
+class PopulateActionList(bpy.types.Operator):
+    bl_idname = "rsl.populate_action_list"
+    bl_label = "Populate Action List"
+    bl_description = "Populates the action list with all actions from the source armature"
+    bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
+
+    def execute(self, context):
+        armature_source = get_source_armature()
+        
+        if not armature_source:
+            self.report({'ERROR'}, 'No source armature selected!')
+            return {'CANCELLED'}
+        
+        # Clear the action list
+        context.scene.rsl_batch_retargeting_actions.clear()
+        
+        # Get all actions
+        for action in bpy.data.actions:
+            # Skip actions that are not for the source armature
+            if not action.fcurves:
+                continue
+                
+            # Check if action is used by source armature
+            is_source_action = False
+            for fcurve in action.fcurves:
+                if fcurve.data_path.startswith('pose.bones'):
+                    bone_name = fcurve.data_path.split('"')[1]
+                    if armature_source.pose.bones.get(bone_name):
+                        is_source_action = True
+                        break
+            
+            if is_source_action:
+                action_item = context.scene.rsl_batch_retargeting_actions.add()
+                action_item.action_name = action.name
+                action_item.is_selected = False
+                
+        return {'FINISHED'}
+
+
+class SelectAllActions(bpy.types.Operator):
+    bl_idname = "rsl.select_all_actions"
+    bl_label = "Select All Actions"
+    bl_description = "Selects all actions in the list"
+    bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
+
+    def execute(self, context):
+        for action_item in context.scene.rsl_batch_retargeting_actions:
+            action_item.is_selected = True
+        return {'FINISHED'}
+
+
+class DeselectAllActions(bpy.types.Operator):
+    bl_idname = "rsl.deselect_all_actions"
+    bl_label = "Deselect All Actions"
+    bl_description = "Deselects all actions in the list"
+    bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
+
+    def execute(self, context):
+        for action_item in context.scene.rsl_batch_retargeting_actions:
+            action_item.is_selected = False
+        return {'FINISHED'}
+
+
+class BatchRetargetAnimation(bpy.types.Operator):
+    bl_idname = "rsl.batch_retarget_animation"
+    bl_label = "Batch Retarget Animation"
+    bl_description = "Retargets all selected animations from the source armature to the target armature"
+    bl_options = {'REGISTER', 'UNDO', 'INTERNAL'}
+
+    def execute(self, context):
+        armature_source = get_source_armature()
+        armature_target = get_target_armature()
+        
+        if not armature_source:
+            self.report({'ERROR'}, 'No source armature selected!')
+            return {'CANCELLED'}
+            
+        if not armature_target:
+            self.report({'ERROR'}, 'No target armature selected!')
+            return {'CANCELLED'}
+            
+        if armature_source.name == armature_target.name:
+            self.report({'ERROR'}, 'Source and target armature are the same!'
+                                   '\nPlease select different armatures.')
+            return {'CANCELLED'}
+        
+        # Get selected actions
+        selected_actions = [item.action_name for item in context.scene.rsl_batch_retargeting_actions if item.is_selected]
+        
+        if not selected_actions:
+            self.report({'ERROR'}, 'No actions selected for batch retargeting!')
+            return {'CANCELLED'}
+            
+        # Check if bone list is built
+        if not context.scene.rsl_retargeting_bone_list:
+            self.report({'ERROR'}, 'Bone list not built! Please build the bone list first.')
+            return {'CANCELLED'}
+
+        # Setup loading bar
+        current_step = 0
+        steps = len(selected_actions)
+        wm = bpy.context.window_manager
+        wm.progress_begin(current_step, steps)
+        
+        import time
+        start_time = time.time()
+        
+        # Store original action
+        original_action = None
+        if armature_source.animation_data and armature_source.animation_data.action:
+            original_action = armature_source.animation_data.action
+            
+        # Process each action
+        for action_name in selected_actions:
+            # Set action on source armature
+            action = bpy.data.actions.get(action_name)
+            if not action:
+                continue
+                
+            # Create animation data if it doesn't exist
+            if not armature_source.animation_data:
+                armature_source.animation_data_create()
+                
+            # Assign action
+            armature_source.animation_data.action = action
+            
+            # Retarget the animation
+            bpy.ops.rsl.retarget_animation()
+            
+            # Update progress
+            current_step += 1
+            wm.progress_update(current_step)
+            
+        # Restore original action on source armature if needed
+        if original_action:
+            armature_source.animation_data.action = original_action
+            
+        wm.progress_end()
+        self.report({'INFO'}, f'Batch retargeting completed for {len(selected_actions)} actions.')
+        return {'FINISHED'}

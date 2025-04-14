@@ -1,4 +1,3 @@
-
 # Important plugin info for Blender
 bl_info = {
     'name': 'Rokoko Studio Live for Blender',
@@ -305,8 +304,14 @@ def register_late():
         operators.retargeting.AddBoneListItem,
         operators.retargeting.ClearBoneList,
         operators.retargeting.RetargetAnimation,
+        operators.retargeting.PopulateActionList,
+        operators.retargeting.SelectAllActions,
+        operators.retargeting.DeselectAllActions,
+        operators.retargeting.BatchRetargetAnimation,
         panels.retargeting.RSL_UL_BoneList,
+        panels.retargeting.RSL_UL_ActionList,
         panels.retargeting.BoneListItem,
+        panels.retargeting.ActionListItem,
         operators.info.LicenseButton,
         operators.info.RokokoButton,
         operators.info.DocumentationButton,
